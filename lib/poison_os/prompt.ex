@@ -4,18 +4,24 @@ defmodule PoisonOS.Prompt do
 
   The prompt consists of three parts:
 
-  1. The user identifier – the username followed by `@poisonos`.
-  2. The current working directory.
-  3. The prompt terminator (`$ `).
+  1. **User identifier** – the username followed by `@poisonos`.
+  2. **Current working directory** – the absolute path of the directory the
+     user is currently in.
+  3. **Prompt terminator** – the literal string `$ `.
 
   Two rendering functions are provided:
 
-  * `build/2` – Returns the prompt string with the user identifier
-    colourised using the `:primary` style via `PoisonOS.Ansi.paint/2`.
-  * `build_plain/2` – Returns the same prompt string without any
-    colour codes, suitable for environments that do not support ANSI
-    escape sequences.
+  * `build/2` – Returns the prompt string with the user identifier colourised
+    using the `:primary` style via `PoisonOS.Ansi.paint/2`.
+  * `build_plain/2` – Returns the same prompt string without any colour codes,
+    suitable for environments that do not support ANSI escape sequences.
+
+  Both functions accept the username and the current working directory as plain
+  strings and always return a ready‑to‑display prompt string.
   """
+
+  @type user :: String.t()
+  @type cwd :: String.t()
 
   @doc """
   Builds a coloured prompt string.
@@ -31,7 +37,7 @@ defmodule PoisonOS.Prompt do
       "#{PoisonOS.Ansi.paint("alice@poisonos", :primary)}:/home/alice$ "
 
   """
-  @spec build(String.t(), String.t()) :: String.t()
+  @spec build(user, cwd) :: String.t()
   def build(user, cwd) do
     painted_user = PoisonOS.Ansi.paint("#{user}@poisonos", :primary)
     "#{painted_user}:#{cwd}$ "
@@ -51,7 +57,7 @@ defmodule PoisonOS.Prompt do
       "bob@poisonos:/tmp$ "
 
   """
-  @spec build_plain(String.t(), String.t()) :: String.t()
+  @spec build_plain(user, cwd) :: String.t()
   def build_plain(user, cwd) do
     "#{user}@poisonos:#{cwd}$ "
   end
