@@ -2,8 +2,18 @@ defmodule PoisonOS.Permissions do
   @moduledoc """
   Simple permission handling for PoisonOS.
 
-  The permission set is an immutable struct containing a list of grants.
-  Each grant is a tuple `{user :: term(), path_prefix :: String.t(), action :: :read | :write | :exec}`.
+  A permission set is an immutable struct that stores a list of *grants*.
+  Each grant is a three‑tuple:
+
+      {user, path_prefix, action}
+
+  * `user` – any term that identifies a user (e.g. a username string or an atom).
+  * `path_prefix` – a string representing the beginning of a filesystem path.
+    The prefix is stored without a trailing slash (except for the root `/`).
+  * `action` – one of `:read`, `:write` or `:exec`.
+
+  The module provides pure functions that return a new `%PoisonOS.Permissions{}` struct;
+  the original struct is never mutated.
 
   ## Public API
 
@@ -19,8 +29,19 @@ defmodule PoisonOS.Permissions do
   unchanged.
   """
 
+  @typedoc "One of the supported permission actions."
   @type action :: :read | :write | :exec
+
+  @typedoc """
+  A grant tuple `{user, path_prefix, action}`.
+
+  * `user` – any term used to identify a user.
+  * `path_prefix` – a normalized path prefix (no trailing slash unless it is `/`).
+  * `action` – the permitted action.
+  """
   @type grant :: {term(), String.t(), action()}
+
+  @typedoc "The permission set struct."
   @type t :: %__MODULE__{grants: [grant()]}
 
   defstruct grants: []
@@ -38,6 +59,17 @@ defmodule PoisonOS.Permissions do
 
   The returned permission set contains the new grant in addition to any
   existing ones.
+
+  ## Parameters
+
+    * `perms` – the current permission set.
+    * `user` – the identifier of the user to grant permission to.
+    * `path_prefix` – the path prefix the grant applies to.
+    * `action` – the action being granted (`:read`, `:write` or `:exec`).
+
+  ## Returns
+
+  A new permission set with the grant added.
   """
   @spec grant(t(), term(), String.t(), action()) :: t()
   def grant(%__MODULE__{grants: grants} = perms, user, path_prefix, action)
@@ -49,6 +81,17 @@ defmodule PoisonOS.Permissions do
   Removes a matching grant from the permission set.
 
   If no matching grant exists, the original permission set is returned unchanged.
+
+  ## Parameters
+
+    * `perms` – the current permission set.
+    * `user` – the identifier of the user whose grant should be removed.
+    * `path_prefix` – the path prefix of the grant to remove.
+    * `action` – the action of the grant to remove.
+
+  ## Returns
+
+  A new permission set without the specified grant.
   """
   @spec revoke(t(), term(), String.t(), action()) :: t()
   def revoke(%__MODULE__{grants: grants} = perms, user, path_prefix, action)
@@ -69,6 +112,17 @@ defmodule PoisonOS.Permissions do
   Returns `true` only if there exists a grant whose `path_prefix` is a whole‑segment
   prefix of `path`. A prefix matches when `path` is exactly the prefix or when it
   starts with the prefix followed by a `/`.
+
+  ## Parameters
+
+    * `perms` – the permission set to check.
+    * `user` – the identifier of the user.
+    * `path` – the absolute path being accessed.
+    * `action` – the action to check (`:read`, `:write` or `:exec`).
+
+  ## Returns
+
+  `true` if the action is permitted, otherwise `false`.
   """
   @spec allowed?(t(), term(), String.t(), action()) :: boolean()
   def allowed?(%__MODULE__{grants: grants}, user, path, action)
