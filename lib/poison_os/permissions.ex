@@ -8,16 +8,15 @@ defmodule PoisonOS.Permissions do
   ## Public API
 
   * `new/0` – returns an empty permission set.
-  * `grant(perms, user, path_prefix, action)` – returns a new permission set with the
-    specified grant added.
-  * `revoke(perms, user, path_prefix, action)` – returns a new permission set with the
-    matching grant removed.
-  * `allowed?(perms, user, path, action)` – returns `true` if there exists a grant for
-    `user` and `action` whose `path_prefix` covers `path` on a whole‑segment boundary.
+  * `grant/4` – returns a new permission set with the specified grant added.
+  * `revoke/4` – returns a new permission set with the matching grant removed.
+  * `allowed?/4` – returns `true` if there exists a grant for `user` and `action`
+    whose `path_prefix` covers `path` on a whole‑segment boundary.
     A prefix `"/home/ann"` covers `"/home/ann"` and `"/home/ann/notes"` but not
     `"/home/annie"`.
 
-  All functions are pure and return a new struct; the original struct is left unchanged.
+  All functions are pure and return a new struct; the original struct is left
+  unchanged.
   """
 
   @type action :: :read | :write | :exec
@@ -37,7 +36,8 @@ defmodule PoisonOS.Permissions do
   @doc """
   Adds a grant to the permission set.
 
-  The returned permission set contains the new grant in addition to any existing ones.
+  The returned permission set contains the new grant in addition to any
+  existing ones.
   """
   @spec grant(t(), term(), String.t(), action()) :: t()
   def grant(%__MODULE__{grants: grants} = perms, user, path_prefix, action)
@@ -78,7 +78,8 @@ defmodule PoisonOS.Permissions do
     end)
   end
 
-  # Normalises a prefix by removing any trailing slash (except for root "/").
+  @doc false
+  @spec normalize_prefix(String.t()) :: String.t()
   defp normalize_prefix("/") do
     "/"
   end
@@ -87,7 +88,8 @@ defmodule PoisonOS.Permissions do
     String.trim_trailing(prefix, "/")
   end
 
-  # Determines if `prefix` covers `path` on a whole‑segment boundary.
+  @doc false
+  @spec prefix_match?(String.t(), String.t()) :: boolean()
   defp prefix_match?(prefix, path) do
     cond do
       prefix == "/" ->
