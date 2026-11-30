@@ -1,27 +1,42 @@
 defmodule PoisonOS.Pipe do
   @moduledoc """
-  A bounded byte buffer.
+  A bounded byte buffer used for inter‑process communication.
 
-  Public API:
+  The pipe stores a binary buffer up to a fixed `capacity`. Data can be
+  written to the end of the buffer and read from the front in a first‑in,
+  first‑out (FIFO) manner.
 
-  * `new(capacity)` – returns a `PoisonOS.Pipe` with the given positive
-    integer capacity.
-  * `write(pipe, binary)` – appends `binary` to the pipe. Returns
-    `{:ok, pipe}` on success or `{:error, :full}` if the data does not
-    fit in the remaining space.
-  * `read(pipe, n)` – removes up to `n` bytes from the front of the pipe
-    in first-in first-out order. Returns `{data, pipe}` where `data` is
-    the removed binary (possibly an empty string).
-  * `size(pipe)` – returns the number of bytes currently stored.
+  ## Public API
+
+  * `new/1` – creates a pipe with the given positive integer capacity.
+  * `write/2` – appends a binary to the pipe, returning `{:ok, pipe}` on
+    success or `{:error, :full}` when the data would exceed the capacity.
+  * `read/2` – removes up to `n` bytes from the front of the pipe,
+    returning `{data, pipe}` where `data` is the extracted binary.
+  * `size/1` – returns the number of bytes currently stored in the pipe.
   """
 
   @enforce_keys [:capacity, :buffer]
   defstruct [:capacity, :buffer]
 
-  @type t :: %__MODULE__{capacity: pos_integer(), buffer: binary()}
+  @typedoc """
+  The pipe struct.
+
+  * `:capacity` – maximum number of bytes the pipe can hold (positive integer).
+  * `:buffer` – the current contents of the pipe as a binary.
+  """
+  @type t :: %__MODULE__{
+          capacity: pos_integer(),
+          buffer: binary()
+        }
 
   @doc """
   Creates a new pipe with the given positive integer `capacity`.
+
+  ## Examples
+
+      iex> pipe = PoisonOS.Pipe.new(10)
+      %PoisonOS.Pipe{capacity: 10, buffer: <<>>}
   """
   @spec new(pos_integer()) :: t()
   def new(capacity) when is_integer(capacity) and capacity > 0 do
@@ -31,7 +46,13 @@ defmodule PoisonOS.Pipe do
   @doc """
   Appends `data` to the pipe.
 
-  Returns `{:ok, pipe}` if the data fits, or `{:error, :full}` otherwise.
+  Returns `{:ok, pipe}` if the data fits within the remaining capacity,
+  otherwise returns `{:error, :full}`.
+
+  ## Examples
+
+      iex> {:ok, pipe} = PoisonOS.Pipe.new(5) |> PoisonOS.Pipe.write("abc")
+      {:ok, %PoisonOS.Pipe{capacity: 5, buffer: "abc"}}
   """
   @spec write(t(), binary()) :: {:ok, t()} | {:error, :full}
   def write(%__MODULE__{capacity: capacity, buffer: buffer} = pipe, data)
@@ -46,8 +67,15 @@ defmodule PoisonOS.Pipe do
   @doc """
   Reads up to `n` bytes from the front of the pipe.
 
-  Returns `{data, pipe}` where `data` is the removed binary (possibly
-  empty) and `pipe` is the updated pipe.
+  Returns a tuple `{data, pipe}` where `data` is the binary that was removed
+  (possibly empty) and `pipe` is the updated pipe.
+
+  ## Examples
+
+      iex> pipe = PoisonOS.Pipe.new(5) |> elem(1) |> PoisonOS.Pipe.write("hello")
+      {:ok, %PoisonOS.Pipe{capacity: 5, buffer: "hello"}}
+      iex> {data, pipe} = PoisonOS.Pipe.read(pipe, 2)
+      {"he", %PoisonOS.Pipe{capacity: 5, buffer: "llo"}}
   """
   @spec read(t(), non_neg_integer()) :: {binary(), t()}
   def read(%__MODULE__{buffer: buffer} = pipe, n)
@@ -59,6 +87,13 @@ defmodule PoisonOS.Pipe do
 
   @doc """
   Returns the number of bytes currently stored in the pipe.
+
+  ## Examples
+
+      iex> pipe = PoisonOS.Pipe.new(3) |> elem(1) |> PoisonOS.Pipe.write("ab")
+      {:ok, %PoisonOS.Pipe{capacity: 3, buffer: "ab"}}
+      iex> PoisonOS.Pipe.size(pipe)
+      2
   """
   @spec size(t()) :: non_neg_integer()
   def size(%__MODULE__{buffer: buffer}), do: byte_size(buffer)
