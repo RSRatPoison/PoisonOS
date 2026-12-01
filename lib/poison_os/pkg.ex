@@ -2,15 +2,14 @@ defmodule PoisonOS.Pkg do
   @moduledoc """
   Simple in‑memory package manager.
 
-  Packages are stored in an `Agent` process that holds a map where the key is the
-  package name (`String.t/0`) and the value is the version (`String.t/0`). The
-  manager provides functions to start the registry, install a package and list
-  all installed packages.
+  The manager stores packages in an `Agent` process. The internal state is a
+  map where the key is the package name (`String.t/0`) and the value is the
+  version (`String.t/0`). The process can be started under a custom name using
+  the `:name` option; when omitted the module name `PoisonOS.Pkg` is used.
 
-  The process can be started under a custom name using the `:name` option.
-  All public functions accept the same `opts` keyword list so that callers can
-  specify the process name they want to operate on. When no name is supplied,
-  `PoisonOS.Pkg` (the module name) is used as the default.
+  All public functions accept an `opts` keyword list so callers can specify the
+  process name they want to operate on. This makes the manager easy to use in
+  tests where multiple isolated registries may be required.
   """
 
   use Agent
@@ -60,11 +59,19 @@ defmodule PoisonOS.Pkg do
   Installs a package with the given version.
 
   The function validates that both `pkg_name` and `version` are binaries.
-  If the package is already present the call fails with `{:error, :already_installed}`.
-  If either argument is not a binary the call fails with `{:error, :invalid_name}`.
-  (The `:invalid_version` reason is reserved for future validation.)
+  If the package is already present the call fails with
+  `{:error, :already_installed}`. If either argument is not a binary the call
+  fails with `{:error, :invalid_name}`. The `:invalid_version` reason is reserved
+  for future validation.
 
-  Returns `:ok` on success.
+  ## Parameters
+
+    * `pkg_name` – the name of the package to install.
+    * `version` – the version string of the package.
+    * `opts` – keyword list; currently only `:name` is used to select the
+      registry process.
+
+  Returns `:ok` on success or `{:error, reason}` on failure.
   """
   @spec install(pkg_name(), version(), opts()) :: :ok | {:error, reason()}
   def install(pkg_name, version, opts \\ [])
@@ -90,9 +97,16 @@ defmodule PoisonOS.Pkg do
   @doc """
   Returns a list of all installed packages.
 
-  The result is a list of `{pkg_name, version}` tuples sorted by the internal
-  map order (which is undefined). The `opts` keyword list can be used to
-  specify the process name, mirroring the other functions.
+  The result is a list of `{pkg_name, version}` tuples. The order follows the
+  internal map order, which is undefined; callers should not rely on any
+  particular ordering.
+
+  ## Options
+
+    * `opts` – keyword list; currently only `:name` is used to select the
+      registry process.
+
+  Returns a list of `{pkg_name, version}` tuples.
   """
   @spec list(opts()) :: [{pkg_name(), version()}]
   def list(opts \\ []) do
