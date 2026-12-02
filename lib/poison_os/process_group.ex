@@ -3,9 +3,13 @@ defmodule PoisonOS.ProcessGroup do
   Management of immutable process groups.
 
   A *process group* is a simple immutable collection of process identifiers
-  (`pid`s).  The struct is deliberately lightweight – it only stores a list of
-  members.  All operations return a new `%PoisonOS.ProcessGroup{}` value; the
+  (`pid`s). The struct is deliberately lightweight – it only stores a list of
+  members. All operations return a new `%PoisonOS.ProcessGroup{}` value; the
   original group is left untouched.
+
+  The internal list stores members in reverse insertion order for efficient
+  prepend operations. The public `members/1` function returns them in the order
+  they were added.
 
   ## Example
 
@@ -15,10 +19,19 @@ defmodule PoisonOS.ProcessGroup do
       [self()]
   """
 
+  @typedoc """
+  The process group struct.
+
+  * `members` – a list of process identifiers stored in reverse insertion order.
+    The public `members/1` function returns them in the order they were added.
+  """
   @type t :: %__MODULE__{members: [pid()]}
 
   @enforce_keys [:members]
   defstruct [:members]
+
+  @doc false
+  # The struct is internal; use the public API to create and manipulate groups.
 
   @doc """
   Creates an empty process group.
