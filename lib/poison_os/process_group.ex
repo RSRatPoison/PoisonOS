@@ -25,13 +25,13 @@ defmodule PoisonOS.ProcessGroup do
   * `members` – a list of process identifiers stored in reverse insertion order.
     The public `members/1` function returns them in the order they were added.
   """
-  @type t :: %__MODULE__{members: [pid()]}
+  @type t :: %__MODULE__{members: [member()]}
+
+  @typedoc "A process identifier."
+  @type member :: pid()
 
   @enforce_keys [:members]
   defstruct [:members]
-
-  @doc false
-  # The struct is internal; use the public API to create and manipulate groups.
 
   @doc """
   Creates an empty process group.
@@ -61,7 +61,7 @@ defmodule PoisonOS.ProcessGroup do
     * A new `%PoisonOS.ProcessGroup{}` with the PID added, or the original group
       if the PID was already a member.
   """
-  @spec add(t(), pid()) :: t()
+  @spec add(t(), member()) :: t()
   def add(%__MODULE__{members: members} = group, pid) when is_pid(pid) do
     if pid in members do
       group
@@ -84,7 +84,7 @@ defmodule PoisonOS.ProcessGroup do
 
     * A new `%PoisonOS.ProcessGroup{}` without the given PID.
   """
-  @spec remove(t(), pid()) :: t()
+  @spec remove(t(), member()) :: t()
   def remove(%__MODULE__{members: members} = group, pid) when is_pid(pid) do
     %{group | members: List.delete(members, pid)}
   end
@@ -103,7 +103,7 @@ defmodule PoisonOS.ProcessGroup do
 
     * A list of PIDs belonging to the group.
   """
-  @spec members(t()) :: [pid()]
+  @spec members(t()) :: [member()]
   def members(%__MODULE__{members: members}) do
     Enum.reverse(members)
   end
