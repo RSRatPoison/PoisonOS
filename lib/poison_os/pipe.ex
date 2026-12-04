@@ -1,23 +1,30 @@
 defmodule PoisonOS.Pipe do
   @moduledoc """
-  A bounded byte buffer used for inter‑process communication.
+  A bounded FIFO (first‑in, first‑out) byte buffer used for inter‑process
+  communication.
 
-  The pipe stores a binary buffer up to a fixed `capacity`. Data can be
-  written to the end of the buffer and read from the front in a first‑in,
-  first‑out (FIFO) manner.
+  The pipe stores its contents as a single binary in memory.  It is
+  intentionally simple – the whole buffer is kept in a binary, which is
+  sufficient for the short‑lived, small‑capacity pipes used throughout
+  PoisonOS.
 
-  The implementation is deliberately simple: the whole buffer is kept as a
-  binary in memory. This is sufficient for the tests and for the typical
-  use‑cases within PoisonOS where pipes are short‑lived and relatively small.
+  ## Design
+
+  * **Capacity** – a positive integer that limits the total number of bytes
+    the pipe can hold.
+  * **Buffer** – the current contents of the pipe, stored as a binary.
+  * **FIFO semantics** – data is written to the end of the buffer and read
+    from the front.
+
+  The implementation does not perform any blocking; attempts to write
+  data that would exceed the capacity simply return an error.
 
   ## Public API
 
-  * `new/1` – creates a pipe with the given positive integer `capacity`.
-  * `write/2` – appends a binary to the pipe, returning `{:ok, pipe}` on
-    success or `{:error, :full}` when the data would exceed the capacity.
-  * `read/2` – removes up to `n` bytes from the front of the pipe,
-    returning `{data, pipe}` where `data` is the extracted binary.
-  * `size/1` – returns the number of bytes currently stored in the pipe.
+  * `new/1` – creates a pipe with the given capacity.
+  * `write/2` – appends a binary to the pipe.
+  * `read/2` – removes up to `n` bytes from the front of the pipe.
+  * `size/1` – returns the number of bytes currently stored.
   """
 
   @enforce_keys [:capacity, :buffer]
@@ -26,7 +33,8 @@ defmodule PoisonOS.Pipe do
   @typedoc """
   The pipe struct.
 
-  * `:capacity` – maximum number of bytes the pipe can hold (positive integer).
+  * `:capacity` – maximum number of bytes the pipe can hold (a positive
+    integer).
   * `:buffer` – the current contents of the pipe as a binary.
   """
   @type t :: %__MODULE__{
@@ -80,7 +88,7 @@ defmodule PoisonOS.Pipe do
   ## Examples
 
       iex> pipe = PoisonOS.Pipe.new(5) |> PoisonOS.Pipe.write("hello") |> elem(1)
-      {:ok, %PoisonOS.Pipe{capacity: 5, buffer: "hello"}}
+      %PoisonOS.Pipe{capacity: 5, buffer: "hello"}
       iex> {data, pipe} = PoisonOS.Pipe.read(pipe, 2)
       {"he", %PoisonOS.Pipe{capacity: 5, buffer: "llo"}}
   """
@@ -98,7 +106,7 @@ defmodule PoisonOS.Pipe do
   ## Examples
 
       iex> pipe = PoisonOS.Pipe.new(3) |> PoisonOS.Pipe.write("ab") |> elem(1)
-      {:ok, %PoisonOS.Pipe{capacity: 3, buffer: "ab"}}
+      %PoisonOS.Pipe{capacity: 3, buffer: "ab"}
       iex> PoisonOS.Pipe.size(pipe)
       2
   """
