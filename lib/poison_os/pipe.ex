@@ -6,9 +6,13 @@ defmodule PoisonOS.Pipe do
   written to the end of the buffer and read from the front in a first‑in,
   first‑out (FIFO) manner.
 
+  The implementation is deliberately simple: the whole buffer is kept as a
+  binary in memory. This is sufficient for the tests and for the typical
+  use‑cases within PoisonOS where pipes are short‑lived and relatively small.
+
   ## Public API
 
-  * `new/1` – creates a pipe with the given positive integer capacity.
+  * `new/1` – creates a pipe with the given positive integer `capacity`.
   * `write/2` – appends a binary to the pipe, returning `{:ok, pipe}` on
     success or `{:error, :full}` when the data would exceed the capacity.
   * `read/2` – removes up to `n` bytes from the front of the pipe,
@@ -33,6 +37,8 @@ defmodule PoisonOS.Pipe do
   @doc """
   Creates a new pipe with the given positive integer `capacity`.
 
+  The returned pipe has an empty buffer.
+
   ## Examples
 
       iex> pipe = PoisonOS.Pipe.new(10)
@@ -46,8 +52,9 @@ defmodule PoisonOS.Pipe do
   @doc """
   Appends `data` to the pipe.
 
-  Returns `{:ok, pipe}` if the data fits within the remaining capacity,
-  otherwise returns `{:error, :full}`.
+  If the binary fits within the remaining capacity the pipe is updated and
+  `{:ok, pipe}` is returned. If the data would exceed the capacity the pipe
+  remains unchanged and `{:error, :full}` is returned.
 
   ## Examples
 
@@ -68,11 +75,11 @@ defmodule PoisonOS.Pipe do
   Reads up to `n` bytes from the front of the pipe.
 
   Returns a tuple `{data, pipe}` where `data` is the binary that was removed
-  (possibly empty) and `pipe` is the updated pipe.
+  (possibly empty) and `pipe` is the updated pipe with the remaining buffer.
 
   ## Examples
 
-      iex> pipe = PoisonOS.Pipe.new(5) |> elem(1) |> PoisonOS.Pipe.write("hello")
+      iex> pipe = PoisonOS.Pipe.new(5) |> PoisonOS.Pipe.write("hello") |> elem(1)
       {:ok, %PoisonOS.Pipe{capacity: 5, buffer: "hello"}}
       iex> {data, pipe} = PoisonOS.Pipe.read(pipe, 2)
       {"he", %PoisonOS.Pipe{capacity: 5, buffer: "llo"}}
@@ -90,7 +97,7 @@ defmodule PoisonOS.Pipe do
 
   ## Examples
 
-      iex> pipe = PoisonOS.Pipe.new(3) |> elem(1) |> PoisonOS.Pipe.write("ab")
+      iex> pipe = PoisonOS.Pipe.new(3) |> PoisonOS.Pipe.write("ab") |> elem(1)
       {:ok, %PoisonOS.Pipe{capacity: 3, buffer: "ab"}}
       iex> PoisonOS.Pipe.size(pipe)
       2
