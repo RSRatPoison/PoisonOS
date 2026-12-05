@@ -10,6 +10,24 @@ defmodule PoisonOS.Pkg do
   All public functions accept an `opts` keyword list so callers can specify the
   process name they want to operate on. This makes the manager easy to use in
   tests where multiple isolated registries may be required.
+
+  ## Options
+
+  The only supported option is `:name`. It determines under which name the
+  underlying `Agent` process is registered. The value can be any term that is
+  valid for the `:name` option of `Agent.start_link/2` – typically an atom or a
+  tuple such as `{:global, term}`.
+
+  ## Example
+
+      # Start a dedicated registry for a test
+      {:ok, _pid} = PoisonOS.Pkg.start_link(name: :test_pkg)
+
+      # Install a package
+      :ok = PoisonOS.Pkg.install("elixir", "1.15.0", name: :test_pkg)
+
+      # List installed packages
+      [{"elixir", "1.15.0"}] = PoisonOS.Pkg.list(name: :test_pkg)
   """
 
   use Agent
@@ -26,8 +44,11 @@ defmodule PoisonOS.Pkg do
   Currently only the `:name` option is recognised. It specifies the name under
   which the `Agent` process is registered. If omitted, the module name
   `PoisonOS.Pkg` is used.
+
+  The type is a keyword list where `:name` may be any term accepted by
+  `Agent.start_link/2` (e.g. an atom or `{:global, term}`).
   """
-  @type opts :: Keyword.t()
+  @type opts :: Keyword.t([{:name, term()}])
 
   @typedoc """
   Reason for a failed `install/3` call.
