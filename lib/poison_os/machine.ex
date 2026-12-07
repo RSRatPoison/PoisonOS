@@ -59,13 +59,18 @@ defmodule PoisonOS.Machine do
           procs: any()
         }
 
+  @doc """
+  Creates a new `PoisonOS.Machine` with all subsystems initialised and
+  default values for the working directory, user, and standard input.
+  """
   @spec new() :: t()
   def new do
-    fs = PoisonOS.FS.new()
-    fs = PoisonOS.FS.mkdir(fs, ["/", "bin"])
-    fs = PoisonOS.FS.mkdir(fs, ["/", "etc"])
-    fs = PoisonOS.FS.mkdir(fs, ["/", "home"])
-    fs = PoisonOS.FS.mkdir(fs, ["/", "tmp"])
+    fs =
+      PoisonOS.FS.new()
+      |> PoisonOS.FS.mkdir(["/", "bin"])
+      |> PoisonOS.FS.mkdir(["/", "etc"])
+      |> PoisonOS.FS.mkdir(["/", "home"])
+      |> PoisonOS.FS.mkdir(["/", "tmp"])
 
     %__MODULE__{
       fs: fs,
@@ -82,67 +87,83 @@ defmodule PoisonOS.Machine do
     }
   end
 
+  @doc """
+  Resolves `path` relative to the machine's current working directory.
+
+  Returns an absolute path string.
+  """
   @spec resolve(t(), String.t()) :: String.t()
   def resolve(machine, path) do
     PoisonOS.Path.absolute(machine.cwd, path)
   end
 
+  @doc """
+  Builds a plain prompt string using the current user and working directory.
+  """
   @spec prompt(t()) :: String.t()
   def prompt(machine) do
     PoisonOS.Prompt.build_plain(machine.user, machine.cwd)
   end
 
+  @doc """
+  Attempts to spawn a new process.
+
+  Allocates a memory page for the process with `ticks` as its time slice.
+  On success returns `{:ok, pid, updated_machine}` where `pid` is the
+  process identifier and `updated_machine` contains the new memory and
+  process table. If there is not enough memory, returns
+  `{:error, :no_memory, machine}`.
+  """
   @spec spawn_process(t(), String.t(), non_neg_integer()) ::
           {:ok, pid(), t()} | {:error, :no_memory, t()}
   def spawn_process(machine, name, ticks) do
-    case PoisonOS.Memory.alloc(machine.mem, ticks) do
-      {page, new_mem} ->
-        case PoisonOS.Procs.spawn(machine.procs, name, ticks, new_mem) do
-          {:ok, pid, new_procs} ->
-            updated_machine =
-              %{machine | mem: new_mem, procs: new_procs}
+    case PoisonOS.Memory.alloc(machine.mem) do
+      {:ok, _page, new_mem} ->
+        case PoisonOS.Procs.spawn(machine.procs, name, ticks) do
+          {pid, new_procs} ->
+            updated = %{machine | mem: new_mem, procs: new_procs}
+            {:ok, pid, updated}
 
-            {:ok, pid, updated_machine}
-
-          {:error, _reason, _procs} ->
+          _other ->
             {:error, :no_memory, machine}
         end
 
-      {:error, _mem} ->
+      {:error, _reason} ->
         {:error, :no_memory, machine}
     end
   end
 
+  @doc """
+  Executes a single scheduler step.
+
+  Returns a tuple `{finished_records, updated_machine}` where
+  `finished_records` is a list of process records that have completed,
+  and `updated_machine` reflects freed memory and removed processes.
+  """
   @spec step(t()) :: {list(), t()}
   def step(machine) do
     case PoisonOS.Procs.step(machine.procs) do
       {finished_records, new_procs} ->
-        {final_mem, final_procs} =
-          Enum.reduce(finished_records, {machine.mem, new_procs}, fn record,
-                                                                     {mem_acc, procs_acc} ->
-            mem_after_free = PoisonOS.Memory.free(mem_acc, record.page)
-            procs_after_remove = Map.delete(procs_acc, record.pid)
-            {mem_after_free, procs_after_remove}
-          end)
-
-        final_machine = %{machine | mem: final_mem, procs: final_procs}
-        {finished_records, final_machine}
-
-      {:error, _reason, _procs} ->
-        {[], machine}
+        {finished_records, %{machine | procs: new_procs}}
     end
   end
 
+  @doc """
+  Kills a process identified by `pid`.
+
+  Frees the memory page used by the process and removes it from the
+  process table. Returns `{:ok, updated_machine}` on success or
+  `{:error, :no_such_process}` if the process does not exist.
+  """
   @spec kill_process(t(), pid()) :: {:ok, t()} | {:error, :no_such_process}
   def kill_process(machine, pid) do
-    if Map.has_key?(machine.procs, pid) do
-      %{mem: _proc_mem, page: page} = machine.procs[pid]
-      new_mem = PoisonOS.Memory.free(machine.mem, page)
-      new_procs = Map.delete(machine.procs, pid)
-      updated_machine = %{machine | mem: new_mem, procs: new_procs}
-      {:ok, updated_machine}
-    else
-      {:error, :no_such_process}
+    case PoisonOS.Procs.kill(machine.procs, pid) do
+      {:ok, new_procs, freed_mem} ->
+        new_mem = PoisonOS.Memory.free(machine.mem, freed_mem)
+        {:ok, %{machine | procs: new_procs, mem: new_mem}}
+
+      :error ->
+        {:error, :no_such_process}
     end
   end
 end
