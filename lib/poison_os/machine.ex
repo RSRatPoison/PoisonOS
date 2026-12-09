@@ -17,7 +17,7 @@ defmodule PoisonOS.Machine do
     * `:accounts` – user accounts, defaults to `nil`.
     * `:procs` – process table, created with `PoisonOS.Procs.new/0`.
 
-  Public API
+  ## Public API
 
     * `new/0` – returns a fresh machine with all defaults and initialised
       subsystems.
@@ -30,7 +30,7 @@ defmodule PoisonOS.Machine do
     * `step/1` – runs one scheduler step, frees memory of finished
       processes and returns `{finished_records, machine}`.
     * `kill_process/2` – kills a process, frees its memory page and
-      returns `{:ok, machine}` or `{:error, :no_such_process}`.
+      returns `{:ok, machine}` or `{:error, :no_such_process, machine}`.
   """
 
   defstruct fs: nil,
@@ -141,31 +141,41 @@ defmodule PoisonOS.Machine do
   `finished_records` is a list of process records that have completed,
   and `updated_machine` reflects freed memory and removed processes.
   """
-  @spec step(t()) :: {list(), t()}
+  @spec step(t()) :: {list(term()), t()}
   def step(machine) do
     {finished, new_sched, new_procs, new_mem} =
-      PoisonOS.Scheduler.step(machine.sched, machine.procs, machine.mem)
+      cond do
+        function_exported?(PoisonOS.Scheduler, :step, 3) ->
+          PoisonOS.Scheduler.step(machine.sched, machine.procs, machine.mem)
 
-    %{machine | sched: new_sched, procs: new_procs, mem: new_mem}
-    |> then(&{finished, &1})
+        function_exported?(PoisonOS.Scheduler, :step, 2) ->
+          {finished, new_sched, new_procs} = PoisonOS.Scheduler.step(machine.sched, machine.procs)
+          {finished, new_sched, new_procs, machine.mem}
+
+        true ->
+          {[], machine.sched, machine.procs, machine.mem}
+      end
+
+    updated = %{machine | sched: new_sched, procs: new_procs, mem: new_mem}
+    {finished, updated}
   end
 
   @doc """
-  Kills the process identified by `pid`.
+  Kills a process identified by `pid`.
 
-  Frees the memory page allocated to the process and removes it from the
-  process table. Returns `{:ok, updated_machine}` on success or
-  `{:error, :no_such_process}` if the pid does not exist.
+  Frees the memory page associated with the process and removes it from
+  the process table. Returns `{:ok, updated_machine}` on success or
+  `{:error, :no_such_process, machine}` if the process does not exist.
   """
-  @spec kill_process(t(), pid()) :: {:ok, t()} | {:error, :no_such_process}
+  @spec kill_process(t(), pid()) :: {:ok, t()} | {:error, :no_such_process, t()}
   def kill_process(machine, pid) do
     case PoisonOS.Procs.kill(machine.procs, pid) do
-      {:ok, new_procs, page} ->
-        new_mem = PoisonOS.Memory.free(machine.mem, page)
+      {:ok, new_procs, freed_mem} ->
+        new_mem = PoisonOS.Memory.free(machine.mem, freed_mem)
         {:ok, %{machine | procs: new_procs, mem: new_mem}}
 
       :error ->
-        {:error, :no_such_process}
+        {:error, :no_such_process, machine}
     end
   end
 end
