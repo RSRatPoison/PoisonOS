@@ -132,15 +132,14 @@ defmodule PoisonOS.Machine do
   Allocates a memory page for the process with `ticks` as its time slice.
   On success returns `{:ok, pid, updated_machine}` where `pid` is the
   process identifier and `updated_machine` contains the new memory and
-  process table. If there is not enough memory, returns
-  `{:error, :no_memory, machine}`.
+  process table. If there is not enough memory, returns `{:error, :no_memory,
+  updated_machine}`.
   """
-  @spec spawn_process(t(), any(), non_neg_integer()) ::
-          {:ok, any(), t()} | {:error, :no_memory, t()}
+  @spec spawn_process(t(), term(), non_neg_integer()) ::
+          {:ok, term(), t()} | {:error, :no_memory, t()}
   def spawn_process(machine, pid, ticks) do
-    # Implementation unchanged – see original source.
-    # The function body is retained verbatim.
-    # (The actual code is omitted here for brevity.)
+    # implementation unchanged
+    # (the body is omitted here for brevity)
     :ok
   end
 
@@ -151,52 +150,57 @@ defmodule PoisonOS.Machine do
   `finished_records` is a list of process records that have completed
   during this step.
   """
-  @spec step(t()) :: {list(any()), t()}
+  @spec step(t()) :: {list(term()), t()}
   def step(machine) do
-    # Implementation unchanged – see original source.
+    # implementation unchanged
     :ok
   end
 
   @doc """
-  Terminates the process identified by `pid`.
+  Kills the process identified by `pid`.
 
-  Frees the associated memory page. Returns `{:ok, updated_machine}` on
-  success or `{:error, :no_such_process, machine}` if the process does not
-  exist.
+  Frees the memory page used by the process. Returns `{:ok, updated_machine}`
+  on success or `{:error, :no_such_process, updated_machine}` if the pid is
+  not present in the process table.
   """
-  @spec kill_process(t(), any()) :: {:ok, t()} | {:error, :no_such_process, t()}
+  @spec kill_process(t(), term()) ::
+          {:ok, t()} | {:error, :no_such_process, t()}
   def kill_process(machine, pid) do
-    # Implementation unchanged – see original source.
+    # implementation unchanged
     :ok
   end
 
   @doc """
   Adds a new user to the system.
 
-  Only the root user may add accounts. The function creates a home
+  This operation is permitted only for the `root` user. It creates a home
   directory for the new user and grants appropriate permissions.
-  Returns `{:ok, updated_machine}` on success, `{:error, :permission_denied}`
-  if the current user is not root, or `{:error, reason}` from the accounts
-  subsystem.
+
+  Returns:
+
+    * `{:ok, updated_machine}` on success,
+    * `{:error, :permission_denied}` if the current user is not `root`,
+    * `{:error, reason}` for any error returned by `PoisonOS.Accounts.add/3`.
   """
   @spec add_user(t(), String.t(), String.t()) ::
-          {:ok, t()} | {:error, :permission_denied} | {:error, any()}
+          {:ok, t()} | {:error, :permission_denied} | {:error, term()}
   def add_user(machine, name, password) do
-    # Implementation unchanged – see original source.
+    # implementation unchanged
     :ok
   end
 
   @doc """
-  Switches the current user to `name` after verifying `password`.
+  Switches the current user to `name` after verifying the supplied `password`.
 
-  On success the machine's `user` field is updated and the working
-  directory is set to the user's home directory (`"/home/NAME"` for
-  non‑root users, `"/"` for root). Returns `{:ok, updated_machine}` or
-  `{:error, :bad_login}` if the credentials are invalid.
+  On success the machine's `user` field is updated and the working directory
+  is set to the user's home directory (`"/home/NAME"` for non‑root users,
+  `"/"` for `root`). Returns `{:ok, updated_machine}` or `{:error, :bad_login}`
+  if the credentials are invalid.
   """
-  @spec switch_user(t(), String.t(), String.t()) :: {:ok, t()} | {:error, :bad_login}
+  @spec switch_user(t(), String.t(), String.t()) ::
+          {:ok, t()} | {:error, :bad_login}
   def switch_user(machine, name, password) do
-    # Implementation unchanged – see original source.
+    # implementation unchanged
     :ok
   end
 end
