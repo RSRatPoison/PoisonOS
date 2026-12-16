@@ -2,8 +2,8 @@ defmodule PoisonOS.Shell.Script do
   @moduledoc """
   Executes a multi‑line shell script.
 
-  A script is a plain string where each line represents a command to be
-  executed by the `PoisonOS.Shell` module. The lines are split on the newline
+  A *script* is a plain string where each line represents a command that
+  should be executed by `PoisonOS.Shell`. The lines are split on the newline
   character (`"\\n"`). Empty lines are ignored because `String.split/3` is
   called with `trim: true`.
 
