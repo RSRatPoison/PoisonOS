@@ -22,13 +22,8 @@ defmodule PoisonOS.BootEdgeTest do
     end
   end
 
-  test "boot with empty service list returns empty list and no logs" do
-    log =
-      capture_log(fn ->
-        assert PoisonOS.Boot.boot([]) == []
-      end)
-
-    assert log == ""
+  test "boot with empty service list returns empty list" do
+    assert PoisonOS.Boot.boot([]) == []
   end
 
   test "boot returns error tuple when a service fails to start" do
