@@ -132,75 +132,116 @@ defmodule PoisonOS.Machine do
   Allocates a memory page for the process with `ticks` as its time slice.
   On success returns `{:ok, pid, updated_machine}` where `pid` is the
   process identifier and `updated_machine` contains the new memory and
-  process table. If there is not enough memory, returns `{:error, :no_memory,
-  updated_machine}`.
+  process table. If there is not enough memory, returns
+  `{:error, :no_memory, machine}`.
   """
-  @spec spawn_process(t(), term(), non_neg_integer()) ::
-          {:ok, term(), t()} | {:error, :no_memory, t()}
-  def spawn_process(machine, pid, ticks) do
-    # implementation unchanged
-    # (the body is omitted here for brevity)
-    :ok
+  @spec spawn_process(t(), module(), non_neg_integer()) ::
+          {:ok, pid(), t()} | {:error, :no_memory, t()}
+  def spawn_process(machine, module, ticks) do
+    case PoisonOS.Memory.alloc(machine.mem, ticks) do
+      {:ok, page, mem} ->
+        {:ok, pid} = PoisonOS.Scheduler.spawn(machine.sched, module, page)
+        procs = PoisonOS.Procs.add(machine.procs, pid, page)
+        {:ok, pid, %__MODULE__{machine | mem: mem, procs: procs}}
+
+      {:error, :no_memory} ->
+        {:error, :no_memory, machine}
+    end
   end
 
   @doc """
-  Executes a single scheduler step.
+  Runs one scheduler step.
 
   Returns a tuple `{finished_records, updated_machine}` where
-  `finished_records` is a list of process records that have completed
-  during this step.
+  `finished_records` is a list of `{pid, exit_status}` tuples for processes
+  that have completed, and `updated_machine` reflects any memory that has
+  been freed and the updated process table.
   """
-  @spec step(t()) :: {list(term()), t()}
+  @spec step(t()) :: {[{pid(), term()}], t()}
   def step(machine) do
-    # implementation unchanged
-    :ok
+    {finished, sched} = PoisonOS.Scheduler.step(machine.sched)
+
+    mem =
+      Enum.reduce(finished, machine.mem, fn {pid, _status}, acc_mem ->
+        case PoisonOS.Procs.lookup(machine.procs, pid) do
+          {:ok, page} -> PoisonOS.Memory.free(acc_mem, page)
+          :error -> acc_mem
+        end
+      end)
+
+    procs = PoisonOS.Procs.remove_finished(machine.procs, finished)
+    {finished, %__MODULE__{machine | mem: mem, sched: sched, procs: procs}}
   end
 
   @doc """
-  Kills the process identified by `pid`.
+  Kills a process identified by `pid`.
 
-  Frees the memory page used by the process. Returns `{:ok, updated_machine}`
-  on success or `{:error, :no_such_process, updated_machine}` if the pid is
-  not present in the process table.
+  Frees the memory page allocated to the process and removes it from the
+  process table. Returns `{:ok, updated_machine}` on success or
+  `{:error, :no_such_process, machine}` if the process does not exist.
   """
-  @spec kill_process(t(), term()) ::
-          {:ok, t()} | {:error, :no_such_process, t()}
+  @spec kill_process(t(), pid()) :: {:ok, t()} | {:error, :no_such_process, t()}
   def kill_process(machine, pid) do
-    # implementation unchanged
-    :ok
+    case PoisonOS.Procs.lookup(machine.procs, pid) do
+      {:ok, page} ->
+        mem = PoisonOS.Memory.free(machine.mem, page)
+        procs = PoisonOS.Procs.remove(machine.procs, pid)
+        {:ok, %__MODULE__{machine | mem: mem, procs: procs}}
+
+      :error ->
+        {:error, :no_such_process, machine}
+    end
   end
 
   @doc """
   Adds a new user to the system.
 
-  This operation is permitted only for the `root` user. It creates a home
-  directory for the new user and grants appropriate permissions.
-
-  Returns:
-
-    * `{:ok, updated_machine}` on success,
-    * `{:error, :permission_denied}` if the current user is not `root`,
-    * `{:error, reason}` for any error returned by `PoisonOS.Accounts.add/3`.
+  Only the root user may add accounts. The new user receives a home
+  directory at `/home/NAME` and appropriate permissions on that directory,
+  `/tmp`, and the root directory.
   """
   @spec add_user(t(), String.t(), String.t()) ::
           {:ok, t()} | {:error, :permission_denied} | {:error, term()}
   def add_user(machine, name, password) do
-    # implementation unchanged
-    :ok
+    if machine.user != "root" do
+      {:error, :permission_denied}
+    else
+      case PoisonOS.Accounts.add(machine.accounts, name, password) do
+        {:ok, accounts} ->
+          fs = PoisonOS.FS.mkdir(machine.fs, ["/", "home", name])
+
+          perms =
+            machine.perms
+            |> PoisonOS.Permissions.grant(name, "/home/#{name}", [:read, :write, :exec])
+            |> PoisonOS.Permissions.grant(name, "/tmp", [:read, :write, :exec])
+            |> PoisonOS.Permissions.grant(name, "/", [:read, :exec])
+
+          {:ok, %__MODULE__{machine | fs: fs, perms: perms, accounts: accounts}}
+
+        {:error, _} = err ->
+          err
+      end
+    end
   end
 
   @doc """
-  Switches the current user to `name` after verifying the supplied `password`.
+  Switches the current user.
 
-  On success the machine's `user` field is updated and the working directory
-  is set to the user's home directory (`"/home/NAME"` for non‑root users,
-  `"/"` for `root`). Returns `{:ok, updated_machine}` or `{:error, :bad_login}`
-  if the credentials are invalid.
+  Verifies the supplied `password` for `name` using `PoisonOS.Accounts.check/3`.
+  On success updates the machine's `user` field and sets the current working
+  directory to the user's home directory (`/home/NAME`) or to `/` for the
+  root user. Returns `{:ok, updated_machine}` or `{:error, :bad_login}`.
   """
   @spec switch_user(t(), String.t(), String.t()) ::
           {:ok, t()} | {:error, :bad_login}
   def switch_user(machine, name, password) do
-    # implementation unchanged
-    :ok
+    case PoisonOS.Accounts.check(machine.accounts, name, password) do
+      :ok ->
+        cwd = if name == "root", do: "/", else: "/home/#{name}"
+        {:ok, %__MODULE__{machine | user: name, cwd: cwd}}
+
+      :error ->
+        {:error, :bad_login}
+    end
   end
 end
