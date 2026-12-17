@@ -1,13 +1,15 @@
 defmodule PoisonOS.Application do
   @moduledoc """
-  The OTP application callback module for **PoisonOS**.
+  OTP application callback module for **PoisonOS**.
 
-  It starts a supervision tree that contains the core services required by the
-  operating‑system layer.  Currently the only child is the IPC subsystem, but
-  additional services can be added to the `children` list as the project grows.
+  This module defines the entry point for the PoisonOS OTP application.
+  When the application is started, a supervision tree is built and started.
+  The current supervision tree contains only the IPC subsystem, but the
+  `children` list can be extended as new core services are added.
 
-  The supervisor is started with a `:one_for_one` strategy and is registered
-  under the name `PoisonOS.Supervisor`.
+  The top‑level supervisor is started with a `:one_for_one` strategy and
+  registered under the name `PoisonOS.Supervisor`.  All child processes are
+  started under this supervisor.
   """
 
   use Application
