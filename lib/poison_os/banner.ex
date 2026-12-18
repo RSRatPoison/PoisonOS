@@ -16,6 +16,8 @@ defmodule PoisonOS.Banner do
   and embed in other output.
   """
 
+  @type version :: String.t()
+
   @logo """
    ____  ____  ____  ____  ____  ____  ____ 
   |  _ \\|  _ \\|  _ \\|  _ \\|  _ \\|  _ \\|  _ \\
@@ -63,7 +65,7 @@ defmodule PoisonOS.Banner do
       iex> PoisonOS.Banner.render("0.1.0")
       "\\e[36m   ____  ____  ____  ____  ____  ____  ____ \\n  |  _ \\\\|  _ \\\\|  _ \\\\|  _ \\\\|  _ \\\\|  _ \\\\|  _ \\\\n  | |_) | |_) | |_) | |_) | |_) | |_) | |_) |\\n  |  __/|  __/|  __/|  __/|  __/|  __/|  __/ \\n  |_|   |_|   |_|   |_|   |_|   |_|   |_|    \\nPoisonOS 0.1.0\\e[0m"
   """
-  @spec render(String.t()) :: String.t()
+  @spec render(version) :: String.t()
   def render(version) do
     text = logo() <> "\nPoisonOS " <> version
     PoisonOS.Ansi.paint(text, :primary)
