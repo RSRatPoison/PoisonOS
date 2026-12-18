@@ -6,11 +6,14 @@ defmodule PoisonOS.Banner do
   the console during boot to give the user a visual cue that the operating‑system
   layer has started.
 
-  ## Public API
+  The module provides two public functions:
 
-  * `logo/0` – Returns the raw logo string.
+  * `logo/0` – Returns the raw logo string without surrounding newlines.
   * `render/1` – Returns the logo together with the version string,
     colourised with the primary colour defined in `PoisonOS.Ansi`.
+
+  Both functions are pure and return plain strings, making them easy to test
+  and embed in other output.
   """
 
   @logo """
