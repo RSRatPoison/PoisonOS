@@ -53,6 +53,12 @@ defmodule PoisonOS.Shell.Script do
   ## Returns
 
   Returns a `result/0` tuple as described in the module documentation.
+
+  ## Example
+
+      iex> script = "echo hello\\nwhoami"
+      iex> {:ok, final_fs} = PoisonOS.Shell.Script.run(script, initial_fs)
+      {:ok, final_fs}
   """
   @spec run(script(), filesystem()) :: result()
   def run(script, fs) when is_binary(script) do
