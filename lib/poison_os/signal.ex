@@ -7,20 +7,23 @@ defmodule PoisonOS.Signal do
   It is implemented as an `Agent` that stores a map where the key is a
   `{pid, signal}` tuple and the value is a list of zero‑arity functions.
 
-  Public API
+  The internal agent is started lazily on first use and is registered under
+  the module name (`PoisonOS.Signal`). It can therefore be located with
+  `Process.whereis/1`.
+
+  ## Public API
 
   * `register/3` – Register a handler for a signal on a process.
   * `send/2` – Send a signal to a process, invoking all registered handlers.
   * `list/1` – List all handlers registered for a process.
-
-  The module lazily starts its internal agent the first time any function
-  is called. The agent is registered under the module name (`PoisonOS.Signal`),
-  so it can be located with `Process.whereis/1`.
   """
 
   use Agent
 
+  @typedoc "Arbitrary signal identifier."
   @type signal :: term()
+
+  @typedoc "Zero‑arity function to be executed when a signal is received."
   @type handler :: (-> any())
 
   @doc """
