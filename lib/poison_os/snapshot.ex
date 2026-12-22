@@ -1,18 +1,39 @@
 defmodule PoisonOS.Snapshot do
   @moduledoc """
-  Persistence helpers for a full `PoisonOS` machine state.
+  Utilities for persisting and restoring the complete state of a `PoisonOS`
+  machine.
 
-  The module offers two pure functions that work with the file system:
+  The snapshot is stored using Erlang's external term format
+  (`:erlang.term_to_binary/1`).  This format is binary, compact and can be
+  safely round‑tripped with `:erlang.binary_to_term/2` using the `[:safe]`
+  option, which prevents execution of potentially unsafe code.
 
-  * `save/2` – Serialises a machine term to a binary and writes it to a file.
-  * `load/1` – Reads a file, deserialises the binary and returns the original term.
+  Two pure functions are provided:
 
-  Both functions return the same shape of result that the underlying
-  `File` module uses, making them easy to compose with other Elixir code.
+  * `save/2` – Serialises a machine term and writes the binary to a file.
+  * `load/1` – Reads a file and deserialises the binary back to the original
+    term.
+
+  Both functions delegate to the standard `File` module and therefore return
+  the same result shapes (`:ok` or `{:error, reason}`) that `File` uses.  This
+  makes them easy to compose with other Elixir code that works with file I/O.
+
+  ## Types
+
+  * `machine/0` – any term representing the complete state of a `PoisonOS`
+    machine.
+  * `path/0` – a filesystem path accepted by the `File` module.
+  * `reason/0` – a term describing why an operation failed; typically an atom
+    or a more descriptive value.
   """
 
+  @typedoc "An arbitrary term representing the full machine state."
   @type machine :: term()
+
+  @typedoc "A filesystem path, as accepted by the `File` module."
   @type path :: Path.t()
+
+  @typedoc "A reason for failure, typically an atom or a descriptive term."
   @type reason :: term()
 
   @doc """
@@ -25,7 +46,6 @@ defmodule PoisonOS.Snapshot do
 
       iex> :ok = PoisonOS.Snapshot.save(%{foo: :bar}, "tmp.bin")
       :ok
-
   """
   @spec save(machine(), path()) :: :ok | {:error, reason()}
   def save(machine, path) do
@@ -45,7 +65,6 @@ defmodule PoisonOS.Snapshot do
 
       iex> {:ok, state} = PoisonOS.Snapshot.load("tmp.bin")
       {:ok, %{foo: :bar}}
-
   """
   @spec load(path()) :: {:ok, machine()} | {:error, reason()}
   def load(path) do
