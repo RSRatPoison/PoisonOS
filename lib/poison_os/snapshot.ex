@@ -4,7 +4,7 @@ defmodule PoisonOS.Snapshot do
   machine.
 
   The snapshot is stored using Erlang's external term format
-  (`:erlang.term_to_binary/1`).  This format is binary, compact and can be
+  (`:erlang.term_to_binary/1`). This format is binary, compact and can be
   safely round‑tripped with `:erlang.binary_to_term/2` using the `[:safe]`
   option, which prevents execution of potentially unsafe code.
 
@@ -15,7 +15,7 @@ defmodule PoisonOS.Snapshot do
     term.
 
   Both functions delegate to the standard `File` module and therefore return
-  the same result shapes (`:ok` or `{:error, reason}`) that `File` uses.  This
+  the same result shapes (`:ok` or `{:error, reason}`) that `File` uses. This
   makes them easy to compose with other Elixir code that works with file I/O.
 
   ## Types
