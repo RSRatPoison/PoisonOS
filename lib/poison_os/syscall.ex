@@ -70,12 +70,21 @@ defmodule PoisonOS.Syscall do
 
   ## Parameters
 
-    * `state` – the current syscall state.
+    * `state` – the current syscall state. It must contain a `:mem` key; otherwise
+      a `FunctionClauseError` is raised, which is the expected behaviour for
+      malformed state maps.
 
   ## Returns
 
     * `{:ok, page, new_state}` on success.
     * `{:error, :no_memory}` when allocation fails.
+
+  ## Examples
+
+      iex> state = PoisonOS.Syscall.new()
+      iex> {:ok, page, state2} = PoisonOS.Syscall.alloc(state)
+      iex> is_integer(page)
+      true
   """
   @spec alloc(t()) :: {:ok, page(), t()} | {:error, :no_memory}
   def alloc(%{mem: mem} = state) do
@@ -95,13 +104,20 @@ defmodule PoisonOS.Syscall do
 
   ## Parameters
 
-    * `state` – the current syscall state.
+    * `state` – the current syscall state. It must contain a `:mem` key; otherwise
+      a `FunctionClauseError` is raised.
 
   ## Returns
 
-    * The memory statistics term.
+    * The memory statistics map.
+
+  ## Examples
+
+      iex> state = PoisonOS.Syscall.new()
+      iex> PoisonOS.Syscall.mem_stats(state)
+      %{pages: 16, page_size: 4096, used: []}
   """
-  @spec mem_stats(t()) :: term()
+  @spec mem_stats(t()) :: map()
   def mem_stats(%{mem: mem}) do
     PoisonOS.Memory.stats(mem)
   end
