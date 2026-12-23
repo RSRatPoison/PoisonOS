@@ -44,6 +44,10 @@ defmodule PoisonOS.Machine do
       Returns `{:ok, machine}` or `{:error, :bad_login}`.
     * `exec/2` – executes a command after guard checking. Returns `{output,
       updated_machine}`.
+    * `run_script/2` – splits the text on newlines, runs each line through
+      `exec/2` in order (blank lines and lines starting with "#" produce no
+      output), and joins the non-empty outputs with newlines. Returns
+      `{output, machine}`.
   """
 
   defstruct fs: nil,
@@ -149,6 +153,51 @@ defmodule PoisonOS.Machine do
         output = Enum.join([command | args], " ")
         {output, machine}
     end
+  end
+
+  @doc """
+  Runs a script by splitting the text on newlines and executing each line.
+
+  Blank lines and lines starting with "#" are ignored (produce no output).
+  Each non-empty, non-comment line is parsed into a command and arguments
+  (split on whitespace), then passed to `exec/2`. The outputs of all
+  executed commands are joined with newlines.
+
+  Returns `{output, machine}` where `output` is the joined output strings
+  and `machine` is the final machine state after all commands.
+  """
+  @spec run_script(t(), String.t()) :: {String.t(), t()}
+  def run_script(machine, text) do
+    lines = String.split(text, "\n", trim: true)
+
+    {outputs, final_machine} =
+      Enum.reduce(lines, {[], machine}, fn line, {acc, current_machine} ->
+        trimmed = String.trim(line)
+
+        cond do
+          trimmed == "" or String.starts_with?(trimmed, "#") ->
+            {acc, current_machine}
+
+          true ->
+            parts = String.split(trimmed, " ", trim: true)
+
+            case parts do
+              [] ->
+                {acc, current_machine}
+
+              [command | args] ->
+                {output, new_machine} = exec(current_machine, {command, args})
+
+                if output != "" do
+                  {[output | acc], new_machine}
+                else
+                  {acc, new_machine}
+                end
+            end
+        end
+      end)
+
+    {Enum.reverse(outputs) |> Enum.join("\n"), final_machine}
   end
 
   # The rest of the original public API functions remain unchanged.
