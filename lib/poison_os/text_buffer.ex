@@ -1,29 +1,48 @@
 defmodule PoisonOS.TextBuffer do
   @moduledoc """
-  A simple in-memory text buffer.
+  An in‑memory text buffer used by the shell and editor components.
 
-  The buffer stores a document as a list of lines.
+  The buffer stores a document as a list of lines (`String.t/0`).  All
+  operations are pure – they return a new buffer structure without
+  mutating the original.
 
-  Public API
+  ## Public API
 
-  * `new/1` – Splits a string into lines and returns a buffer.
-  * `insert/4` – Inserts a single-line string at a zero-based line and
-    column. Returns `{:ok, buf}` or `{:error, :out_of_range}`.
-  * `delete_line/2` – Removes the line at the given zero-based index.
-    Returns `{:ok, buf}` or `{:error, :out_of_range}`.
-  * `lines/1` – Returns the list of lines.
-  * `text/1` – Returns all lines joined by newlines.
+  * `new/1` – Creates a buffer from a raw string, splitting on newline
+    characters.  An empty string results in a buffer containing a single
+    empty line.
+
+  * `insert/4` – Inserts a single‑line string at a zero‑based line and
+    column. Returns `{:ok, buffer}` on success or `{:error, :out_of_range}`
+    when the line or column is outside the current buffer.
+
+  * `delete_line/2` – Removes the line at the given zero‑based index.
+    Returns `{:ok, buffer}` or `{:error, :out_of_range}`.
+
+  * `lines/1` – Returns the list of lines stored in the buffer.
+
+  * `text/1` – Returns the full document as a single string with newline
+    separators.
   """
 
+  @typedoc "The text buffer structure."
   @type t :: %{lines: [String.t()]}
 
   @doc """
   Creates a new buffer from `text`.
 
-  The text is split on newline characters. An empty string produces a
+  The text is split on newline characters.  An empty string produces a
   buffer with a single empty line.
 
-  Returns a `PoisonOS.TextBuffer.t()`.
+  ## Examples
+
+      iex> PoisonOS.TextBuffer.new("")
+      %{lines: [""]}
+
+      iex> PoisonOS.TextBuffer.new("a\\nb")
+      %{lines: ["a", "b"]}
+
+  Returns a `PoisonOS.TextBuffer.t/0`.
   """
   @spec new(String.t()) :: t()
   def new(text) do
@@ -38,13 +57,13 @@ defmodule PoisonOS.TextBuffer do
   end
 
   @doc """
-  Inserts `text` at zero-based `line` and `col`.
+  Inserts `text` at zero‑based `line` and `col`.
 
-  `text` must be a single-line string (it must not contain newline
+  `text` must be a single‑line string (it must not contain newline
   characters). The insertion happens at the given column within the
   specified line.
 
-  Returns `{:ok, buf}` on success or `{:error, :out_of_range}` if the
+  Returns `{:ok, buffer}` on success or `{:error, :out_of_range}` if the
   line or column is outside the buffer.
   """
   @spec insert(t(), non_neg_integer(), non_neg_integer(), String.t()) ::
@@ -69,9 +88,9 @@ defmodule PoisonOS.TextBuffer do
   end
 
   @doc """
-  Deletes the line at zero-based index `line`.
+  Deletes the line at zero‑based index `line`.
 
-  Returns `{:ok, buf}` on success or `{:error, :out_of_range}` if the
+  Returns `{:ok, buffer}` on success or `{:error, :out_of_range}` if the
   line index is outside the buffer.
   """
   @spec delete_line(t(), non_neg_integer()) :: {:ok, t()} | {:error, :out_of_range}
@@ -90,18 +109,16 @@ defmodule PoisonOS.TextBuffer do
   Returns the list of lines in the buffer.
   """
   @spec lines(t()) :: [String.t()]
-  def lines(buf) do
-    buf.lines
-  end
+  def lines(buf), do: buf.lines
 
   @doc """
   Returns all lines joined by newline characters.
   """
   @spec text(t()) :: String.t()
-  def text(buf) do
-    Enum.join(buf.lines, "\n")
-  end
+  def text(buf), do: Enum.join(buf.lines, "\n")
 
+  @doc false
+  @spec split_at(String.t(), non_neg_integer()) :: {String.t(), String.t()}
   defp split_at(string, col) do
     {String.slice(string, 0, col), String.slice(string, col, String.length(string) - col)}
   end
