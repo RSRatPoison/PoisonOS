@@ -2,26 +2,26 @@ defmodule PoisonOS.TextBuffer do
   @moduledoc """
   An in‑memory text buffer used by the shell and editor components.
 
-  The buffer stores a document as a list of lines (`String.t/0`).  All
+  The buffer stores a document as a list of lines (`String.t/0`). All
   operations are pure – they return a new buffer structure without
-  mutating the original.
+  mutating the original value.
 
   ## Public API
 
-  * `new/1` – Creates a buffer from a raw string, splitting on newline
-    characters.  An empty string results in a buffer containing a single
+  * `new/1` – creates a buffer from a raw string, splitting on newline
+    characters. An empty string results in a buffer containing a single
     empty line.
 
-  * `insert/4` – Inserts a single‑line string at a zero‑based line and
+  * `insert/4` – inserts a single‑line string at a zero‑based line and
     column. Returns `{:ok, buffer}` on success or `{:error, :out_of_range}`
     when the line or column is outside the current buffer.
 
-  * `delete_line/2` – Removes the line at the given zero‑based index.
+  * `delete_line/2` – removes the line at the given zero‑based index.
     Returns `{:ok, buffer}` or `{:error, :out_of_range}`.
 
-  * `lines/1` – Returns the list of lines stored in the buffer.
+  * `lines/1` – returns the list of lines stored in the buffer.
 
-  * `text/1` – Returns the full document as a single string with newline
+  * `text/1` – returns the full document as a single string with newline
     separators.
   """
 
@@ -31,7 +31,7 @@ defmodule PoisonOS.TextBuffer do
   @doc """
   Creates a new buffer from `text`.
 
-  The text is split on newline characters.  An empty string produces a
+  The text is split on newline characters. An empty string produces a
   buffer with a single empty line.
 
   ## Examples
@@ -45,7 +45,7 @@ defmodule PoisonOS.TextBuffer do
   Returns a `PoisonOS.TextBuffer.t/0`.
   """
   @spec new(String.t()) :: t()
-  def new(text) do
+  def new(text) when is_binary(text) do
     lines =
       if text == "" do
         [""]
@@ -65,25 +65,32 @@ defmodule PoisonOS.TextBuffer do
 
   Returns `{:ok, buffer}` on success or `{:error, :out_of_range}` if the
   line or column is outside the buffer.
+
+  ## Parameters
+
+    * `buf` – the buffer to modify.
+    * `line` – zero‑based line index.
+    * `col` – zero‑based column index within the line.
+    * `text` – the string to insert.
   """
   @spec insert(t(), non_neg_integer(), non_neg_integer(), String.t()) ::
           {:ok, t()} | {:error, :out_of_range}
-  def insert(buf, line, col, text) do
+  def insert(buf, line, col, text) when is_binary(text) do
     lines = buf.lines
 
-    if line < 0 or line >= length(lines) do
-      {:error, :out_of_range}
-    else
-      current = Enum.at(lines, line)
-
-      if col < 0 or col > String.length(current) do
+    cond do
+      line < 0 or line >= length(lines) ->
         {:error, :out_of_range}
-      else
+
+      col < 0 or col > String.length(Enum.at(lines, line)) ->
+        {:error, :out_of_range}
+
+      true ->
+        current = Enum.at(lines, line)
         {before, rest} = split_at(current, col)
         new_line = before <> text <> rest
         new_lines = List.replace_at(lines, line, new_line)
         {:ok, %{buf | lines: new_lines}}
-      end
     end
   end
 
