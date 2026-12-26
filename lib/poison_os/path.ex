@@ -4,8 +4,8 @@ defmodule PoisonOS.Path do
   environment.
 
   All functions operate on plain binary strings and never touch the file
-  system.  Paths are treated as absolute when they start with a forward slash
-  (`/`).  The module does **not** perform any I/O; it only manipulates the
+  system. Paths are treated as absolute when they start with a forward slash
+  (`/`). The module does **not** perform any I/O; it only manipulates the
   textual representation of a path.
 
   The public API consists of four pure functions:
@@ -19,8 +19,13 @@ defmodule PoisonOS.Path do
   All functions return a new binary and never raise.
   """
 
+  @typedoc "A file system path represented as a binary."
   @type path :: String.t()
+
+  @typedoc "A single segment of a path, without any slashes."
   @type segment :: String.t()
+
+  @typedoc "A list of path segments."
   @type segments :: [segment]
 
   @doc """
