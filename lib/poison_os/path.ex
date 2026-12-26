@@ -1,24 +1,42 @@
 defmodule PoisonOS.Path do
   @moduledoc """
-  Path helpers for the PoisonOS environment.
+  Utilities for handling POSIX‑style file system paths inside the PoisonOS
+  environment.
 
-  ## Functions
+  All functions operate on plain binary strings and never touch the file
+  system.  Paths are treated as absolute when they start with a forward slash
+  (`/`).  The module does **not** perform any I/O; it only manipulates the
+  textual representation of a path.
 
-    * `split(path)` – returns a list of non‑empty segments.
-    * `join(segments)` – returns an absolute path string.
-    * `normalize(path)` – resolves `.` and `..` without leaving the root.
-    * `absolute(cwd, path)` – resolves a possibly relative `path` against `cwd`.
+  The public API consists of four pure functions:
+
+    * `split/1` – break a path into its non‑empty components.
+    * `join/1` – build an absolute path from a list of components.
+    * `normalize/1` – resolve `.` and `..` segments, never escaping the root.
+    * `absolute/2` – resolve a possibly relative path against a current working
+      directory and normalise the result.
+
+  All functions return a new binary and never raise.
   """
+
+  @type path :: String.t()
+  @type segment :: String.t()
+  @type segments :: [segment]
 
   @doc """
   Splits an absolute or relative path into its non‑empty segments.
+
+  Consecutive slashes are ignored and empty components are removed.
 
   ## Examples
 
       iex> PoisonOS.Path.split("/usr//local/")
       ["usr", "local"]
+
+      iex> PoisonOS.Path.split("a/b/c")
+      ["a", "b", "c"]
   """
-  @spec split(String.t()) :: [String.t()]
+  @spec split(path) :: segments
   def split(path) when is_binary(path) do
     path
     |> String.split("/", trim: true)
@@ -28,6 +46,8 @@ defmodule PoisonOS.Path do
   @doc """
   Joins a list of segments into an absolute path.
 
+  An empty list results in the root path (`"/"`).
+
   ## Examples
 
       iex> PoisonOS.Path.join(["usr", "local"])
@@ -36,7 +56,7 @@ defmodule PoisonOS.Path do
       iex> PoisonOS.Path.join([])
       "/"
   """
-  @spec join([String.t()]) :: String.t()
+  @spec join(segments) :: path
   def join([]), do: "/"
 
   def join(segments) when is_list(segments) do
@@ -45,7 +65,9 @@ defmodule PoisonOS.Path do
 
   @doc """
   Normalises a path, resolving `.` and `..` components.
-  The result is always an absolute path and never climbs above the root.
+
+  The result is always an absolute path and never climbs above the root
+  directory.
 
   ## Examples
 
@@ -55,13 +77,12 @@ defmodule PoisonOS.Path do
       iex> PoisonOS.Path.normalize("/../a")
       "/a"
   """
-  @spec normalize(String.t()) :: String.t()
+  @spec normalize(path) :: path
   def normalize(path) when is_binary(path) do
     path
     |> split()
     |> Enum.reduce([], fn
       ".", acc -> acc
-      # stay at root
       "..", [] -> []
       "..", [_ | rest] -> rest
       segment, acc -> [segment | acc]
@@ -84,7 +105,7 @@ defmodule PoisonOS.Path do
       iex> PoisonOS.Path.absolute("/home/user", "/etc")
       "/etc"
   """
-  @spec absolute(String.t(), String.t()) :: String.t()
+  @spec absolute(path, path) :: path
   def absolute(cwd, path) when is_binary(cwd) and is_binary(path) do
     if String.starts_with?(path, "/") do
       normalize(path)
