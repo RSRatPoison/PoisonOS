@@ -1,9 +1,9 @@
 defmodule PoisonOS.Permissions do
   @moduledoc """
-  Simple permission handling for PoisonOS.
+  Simple, pure permission handling for PoisonOS.
 
-  A permission set is an immutable struct that stores a list of *grants*.
-  Each grant is a three‑tuple:
+  A permission set is represented by an immutable `%PoisonOS.Permissions{}` struct
+  that stores a list of *grants*.  Each grant is a three‑tuple:
 
       {user, path_prefix, action}
 
@@ -12,8 +12,8 @@ defmodule PoisonOS.Permissions do
     The prefix is stored without a trailing slash (except for the root `/`).
   * `action` – one of `:read`, `:write` or `:exec`.
 
-  The module provides pure functions that return a new `%PoisonOS.Permissions{}` struct;
-  the original struct is never mutated.
+  All functions are pure; they return a new struct and never mutate the original
+  one.
 
   ## Public API
 
@@ -22,14 +22,14 @@ defmodule PoisonOS.Permissions do
   * `revoke/4` – returns a new permission set with the matching grant removed.
   * `allowed?/4` – returns `true` if there exists a grant for `user` and `action`
     whose `path_prefix` covers `path` on a whole‑segment boundary.
-    A prefix `"/home/ann"` covers `"/home/ann"` and `"/home/ann/notes"` but not
-    `"/home/annie"`.
 
-  All functions are pure and return a new struct; the original struct is left
-  unchanged.
+  A prefix `"/home/ann"` matches `"/home/ann"` and `"/home/ann/notes"` but not
+  `"/home/annie"`.
+
+  The module contains only pure functions; no process is started.
   """
 
-  @typedoc "One of the supported permission actions."
+  @typedoc "Supported permission actions."
   @type action :: :read | :write | :exec
 
   @typedoc """
@@ -56,6 +56,11 @@ defmodule PoisonOS.Permissions do
 
   @doc """
   Returns a new, empty permission set.
+
+  ## Examples
+
+      iex> PoisonOS.Permissions.new()
+      %PoisonOS.Permissions{grants: []}
   """
   @spec new() :: t()
   def new do
@@ -78,6 +83,12 @@ defmodule PoisonOS.Permissions do
   ## Returns
 
   A new permission set with the grant added.
+
+  ## Example
+
+      iex> perms = PoisonOS.Permissions.new()
+      iex> perms = PoisonOS.Permissions.grant(perms, "alice", "/home/alice", :read)
+      %PoisonOS.Permissions{grants: [{"alice", "/home/alice", :read}]}
   """
   @spec grant(t(), user(), String.t(), action()) :: t()
   def grant(%__MODULE__{grants: grants} = perms, user, path_prefix, action)
@@ -100,6 +111,12 @@ defmodule PoisonOS.Permissions do
   ## Returns
 
   A new permission set without the specified grant.
+
+  ## Example
+
+      iex> perms = PoisonOS.Permissions.grant(PoisonOS.Permissions.new(), "bob", "/tmp", :write)
+      iex> perms = PoisonOS.Permissions.revoke(perms, "bob", "/tmp", :write)
+      %PoisonOS.Permissions{grants: []}
   """
   @spec revoke(t(), user(), String.t(), action()) :: t()
   def revoke(%__MODULE__{grants: grants} = perms, user, path_prefix, action)
@@ -131,6 +148,12 @@ defmodule PoisonOS.Permissions do
   ## Returns
 
   `true` if the action is permitted, otherwise `false`.
+
+  ## Example
+
+      iex> perms = PoisonOS.Permissions.grant(PoisonOS.Permissions.new(), "carol", "/var", :exec)
+      iex> PoisonOS.Permissions.allowed?(perms, "carol", "/var/log/syslog", :exec)
+      true
   """
   @spec allowed?(t(), user(), String.t(), action()) :: boolean()
   def allowed?(%__MODULE__{grants: grants}, user, path, action)
@@ -155,7 +178,7 @@ defmodule PoisonOS.Permissions do
   defp prefix_match?(prefix, path) do
     cond do
       prefix == "/" ->
-        String.starts_with?(path, "/")
+        true
 
       path == prefix ->
         true
