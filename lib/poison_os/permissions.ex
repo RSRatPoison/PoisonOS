@@ -33,13 +33,21 @@ defmodule PoisonOS.Permissions do
   @type action :: :read | :write | :exec
 
   @typedoc """
+  Identifier for a user.
+
+  The type is deliberately generic – any term can be used to identify a user,
+  such as a string username, an atom, or a more complex struct.
+  """
+  @type user :: term()
+
+  @typedoc """
   A grant tuple `{user, path_prefix, action}`.
 
   * `user` – any term used to identify a user.
   * `path_prefix` – a normalized path prefix (no trailing slash unless it is `/`).
   * `action` – the permitted action.
   """
-  @type grant :: {term(), String.t(), action()}
+  @type grant :: {user(), String.t(), action()}
 
   @typedoc "The permission set struct."
   @type t :: %__MODULE__{grants: [grant()]}
@@ -71,7 +79,7 @@ defmodule PoisonOS.Permissions do
 
   A new permission set with the grant added.
   """
-  @spec grant(t(), term(), String.t(), action()) :: t()
+  @spec grant(t(), user(), String.t(), action()) :: t()
   def grant(%__MODULE__{grants: grants} = perms, user, path_prefix, action)
       when is_binary(path_prefix) and action in [:read, :write, :exec] do
     %__MODULE__{perms | grants: [{user, normalize_prefix(path_prefix), action} | grants]}
@@ -93,7 +101,7 @@ defmodule PoisonOS.Permissions do
 
   A new permission set without the specified grant.
   """
-  @spec revoke(t(), term(), String.t(), action()) :: t()
+  @spec revoke(t(), user(), String.t(), action()) :: t()
   def revoke(%__MODULE__{grants: grants} = perms, user, path_prefix, action)
       when is_binary(path_prefix) and action in [:read, :write, :exec] do
     normalized = normalize_prefix(path_prefix)
@@ -124,7 +132,7 @@ defmodule PoisonOS.Permissions do
 
   `true` if the action is permitted, otherwise `false`.
   """
-  @spec allowed?(t(), term(), String.t(), action()) :: boolean()
+  @spec allowed?(t(), user(), String.t(), action()) :: boolean()
   def allowed?(%__MODULE__{grants: grants}, user, path, action)
       when is_binary(path) and action in [:read, :write, :exec] do
     Enum.any?(grants, fn {u, prefix, a} ->
