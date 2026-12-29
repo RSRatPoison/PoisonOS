@@ -48,7 +48,7 @@ defmodule PoisonOS.Pkg do
   The type is a keyword list where `:name` may be any term accepted by
   `Agent.start_link/2` (e.g. an atom or `{:global, term}`).
   """
-  @type opts :: Keyword.t([{:name, term()}])
+  @type opts :: keyword()
 
   @typedoc """
   Reason for a failed `install/3` call.
