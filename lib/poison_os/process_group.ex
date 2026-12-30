@@ -1,15 +1,15 @@
 defmodule PoisonOS.ProcessGroup do
   @moduledoc """
-  Management of immutable process groups.
+  An immutable collection of process identifiers (`pid`s).
 
-  A *process group* is a simple immutable collection of process identifiers
-  (`pid`s). The struct is deliberately lightweight – it only stores a list of
-  members. All operations return a new `%PoisonOS.ProcessGroup{}` value; the
-  original group is left untouched.
+  The struct stores its members in a list kept in *reverse* insertion order.
+  This representation makes adding a new PID an `O(1)` operation because the
+  PID is simply prepended to the internal list. The public `members/1`
+  function returns the identifiers in the order they were added, i.e. the
+  most recently added PID appears last.
 
-  The internal list stores members in reverse insertion order for efficient
-  prepend operations. The public `members/1` function returns them in the order
-  they were added.
+  All functions return a new `%PoisonOS.ProcessGroup{}` value; the original
+  group is never mutated.
 
   ## Example
 
@@ -20,9 +20,9 @@ defmodule PoisonOS.ProcessGroup do
   """
 
   @typedoc """
-  The process group struct.
+  The process‑group struct.
 
-  * `members` – a list of process identifiers stored in reverse insertion order.
+  * `members` – a list of PIDs stored in reverse insertion order.
     The public `members/1` function returns them in the order they were added.
   """
   @type t :: %__MODULE__{members: [member()]}
@@ -38,7 +38,7 @@ defmodule PoisonOS.ProcessGroup do
 
   ## Returns
 
-    * A `%PoisonOS.ProcessGroup{}` with no members.
+  A `%PoisonOS.ProcessGroup{}` with no members.
   """
   @spec new() :: t()
   def new do
@@ -48,8 +48,8 @@ defmodule PoisonOS.ProcessGroup do
   @doc """
   Adds a PID to the group.
 
-  If the PID is already present the group is returned unchanged; otherwise a
-  new group containing the PID is returned.
+  If the PID is already present, the original group is returned unchanged;
+  otherwise a new group containing the PID is returned.
 
   ## Parameters
 
@@ -58,8 +58,8 @@ defmodule PoisonOS.ProcessGroup do
 
   ## Returns
 
-    * A new `%PoisonOS.ProcessGroup{}` with the PID added, or the original group
-      if the PID was already a member.
+  A new `%PoisonOS.ProcessGroup{}` with the PID added, or the original group
+  if the PID was already a member.
   """
   @spec add(t(), member()) :: t()
   def add(%__MODULE__{members: members} = group, pid) when is_pid(pid) do
@@ -73,7 +73,7 @@ defmodule PoisonOS.ProcessGroup do
   @doc """
   Removes a PID from the group.
 
-  If the PID is not present the group is returned unchanged.
+  If the PID is not present, the original group is returned unchanged.
 
   ## Parameters
 
@@ -82,7 +82,7 @@ defmodule PoisonOS.ProcessGroup do
 
   ## Returns
 
-    * A new `%PoisonOS.ProcessGroup{}` without the given PID.
+  A new `%PoisonOS.ProcessGroup{}` without the given PID.
   """
   @spec remove(t(), member()) :: t()
   def remove(%__MODULE__{members: members} = group, pid) when is_pid(pid) do
@@ -101,7 +101,7 @@ defmodule PoisonOS.ProcessGroup do
 
   ## Returns
 
-    * A list of PIDs belonging to the group.
+  A list of PIDs belonging to the group.
   """
   @spec members(t()) :: [member()]
   def members(%__MODULE__{members: members}) do
