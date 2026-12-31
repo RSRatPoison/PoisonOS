@@ -200,6 +200,91 @@ defmodule PoisonOS.Machine do
     {Enum.reverse(outputs) |> Enum.join("\n"), final_machine}
   end
 
+  @doc """
+  Executes a command string, handling pipes and redirection.
+
+  The command string is first processed by `PoisonOS.Shell.Pipeline.redirect/1`
+  to check for redirections. If a redirection is found, the final output
+  is written to the specified path. Otherwise, the command is split into
+  stages using `PoisonOS.Shell.Pipeline.stages/1`. Each stage is executed
+  in order, with the output of one stage becoming the `stdin` of the next.
+  If a stage returns an error output, execution stops and the error is
+  returned.
+
+  Returns `{output, updated_machine}` where `output` is the final output
+  string or the error message, and `updated_machine` is the machine state
+  after execution.
+  """
+  @spec exec(t(), String.t()) :: {String.t(), t()}
+  def exec(machine, line) do
+    case PoisonOS.Shell.Pipeline.redirect(line) do
+      {:ok, command, path, mode} ->
+        {output, machine} = execute_command(machine, command)
+        write_output(machine, output, path, mode)
+
+      :no_redirect ->
+        stages = PoisonOS.Shell.Pipeline.stages(line)
+        run_stages(machine, stages)
+    end
+  end
+
+  defp execute_command(machine, command) do
+    case String.split(command, " ", trim: true) do
+      [cmd | args] ->
+        exec(machine, {cmd, args})
+
+      [] ->
+        {"", machine}
+    end
+  end
+
+  defp run_stages(machine, stages) do
+    Enum.reduce(stages, {machine, ""}, fn stage, {current_machine, current_stdin} ->
+      {output, new_machine} = execute_command(current_machine, stage)
+      new_stdin = current_stdin <> output
+
+      if PoisonOS.Shell.Pipeline.error?(output) do
+        {output, new_machine}
+      else
+        {new_machine, new_stdin}
+      end
+    end)
+    |> case do
+      {final_machine, final_stdin} ->
+        {final_stdin, final_machine}
+    end
+  end
+
+  defp write_output(machine, output, path, mode) do
+    abs_path = resolve(machine, path)
+
+    case PoisonOS.Path.split(abs_path) do
+      {:ok, parts} ->
+        case mode do
+          :append ->
+            existing = PoisonOS.FS.read(machine.fs, parts) || ""
+            new_content = existing <> output
+            write_result = PoisonOS.FS.write(machine.fs, parts, new_content)
+
+            case write_result do
+              {:ok, fs} -> {output, %{machine | fs: fs}}
+              {:error, reason} -> {inspect(reason), machine}
+            end
+
+          :overwrite ->
+            write_result = PoisonOS.FS.write(machine.fs, parts, output)
+
+            case write_result do
+              {:ok, fs} -> {output, %{machine | fs: fs}}
+              {:error, reason} -> {inspect(reason), machine}
+            end
+        end
+
+      :error ->
+        {"", machine}
+    end
+  end
+
   # The rest of the original public API functions remain unchanged.
   # They are omitted here for brevity but are part of the module.
 end
