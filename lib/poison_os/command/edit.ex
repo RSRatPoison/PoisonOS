@@ -14,7 +14,37 @@ defmodule PoisonOS.Command.Edit do
 
   @behaviour PoisonOS.Command
 
-  @impl true
+  @type path :: String.t()
+  @type line_number :: non_neg_integer()
+  @type text :: String.t()
+  @type machine :: any()
+  @type error_message :: String.t()
+  @type run_result :: {:ok, machine()} | {:error, error_message(), machine()}
+
+  @doc """
+  Executes the edit command.
+
+  ## Arguments
+
+    * `args` – a list of strings representing the command arguments.
+      Expected forms are:
+
+        * `[path, "insert", line_str | text_parts]`
+        * `[path, "delete", line_str]`
+
+    * `machine` – the current machine state passed through unchanged on success
+      or returned with an error tuple.
+
+  ## Returns
+
+    * `{:ok, machine}` – when the file is successfully edited.
+    * `{:error, message, machine}` – when an error occurs, with a human‑readable
+      `message` describing the failure.
+
+  The function validates the line number, reads the file, performs the
+  insertion or deletion, and writes the updated content back to `path`.
+  """
+  @spec run([String.t()], machine()) :: run_result()
   def run([path, "insert", line_str | text_parts], machine) do
     with {line, ""} <- Integer.parse(line_str),
          {:ok, content} <- File.read(path) do
@@ -38,6 +68,7 @@ defmodule PoisonOS.Command.Edit do
     end
   end
 
+  @spec run([String.t()], machine()) :: run_result()
   def run([path, "delete", line_str], machine) do
     with {line, ""} <- Integer.parse(line_str),
          {:ok, content} <- File.read(path) do
@@ -60,5 +91,6 @@ defmodule PoisonOS.Command.Edit do
     end
   end
 
+  @spec run([any()], machine()) :: run_result()
   def run(_args, machine), do: {:error, "invalid arguments", machine}
 end
